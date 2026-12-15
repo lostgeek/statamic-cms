@@ -241,6 +241,46 @@ class EmailTest extends TestCase
     }
 
     #[Test]
+    public function it_localizes_field_labels_for_the_site_of_the_email()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        $form = tap(Form::make('test')->formFields([
+            'sections' => [
+                [
+                    'display' => 'Your Details',
+                    'localizations' => ['fr' => ['display' => 'Vos coordonnées']],
+                    'fields' => [
+                        ['handle' => 'name', 'field' => [
+                            'type' => 'short_answer',
+                            'display' => 'Your Name',
+                            'localizations' => ['fr' => ['display' => 'Votre nom']],
+                        ]],
+                    ],
+                ],
+            ],
+        ]))->save();
+
+        $submission = $form->makeSubmission()->data(['name' => 'Jeanne']);
+
+        // Augmenting beforehand shouldn't leave the default site's labels behind.
+        $submission->toAugmentedArray();
+
+        $email = tap(new Email($submission, ['to' => 'test@test.com'], Site::get('fr')))->build();
+
+        $this->assertEquals('Votre nom', $email->viewData['fields'][0]['display']);
+        $this->assertEquals('Vos coordonnées', $email->viewData['sections'][0]['display']);
+        $this->assertEquals('en', Site::current()->handle());
+
+        $email = tap(new Email($submission, ['to' => 'test@test.com'], Site::get('en')))->build();
+
+        $this->assertEquals('Your Name', $email->viewData['fields'][0]['display']);
+    }
+
+    #[Test]
     public function it_adds_page_data_to_the_view()
     {
         $email = $this->makeEmailForMultiPageForm();

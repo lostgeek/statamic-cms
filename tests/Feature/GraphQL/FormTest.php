@@ -678,4 +678,67 @@ class TestValidationRuleWithoutToString implements ValidationRule
     {
         //
     }
+
+    #[Test]
+    public function it_localizes_a_form_for_the_requested_site()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        Form::make('contact')->title('Contact Us')->formFields([
+            'sections' => [
+                [
+                    'display' => 'Your Details',
+                    'localizations' => ['fr' => ['display' => 'Vos coordonnées']],
+                    'fields' => [
+                        ['handle' => 'name', 'field' => [
+                            'type' => 'short_answer',
+                            'display' => 'Your Name',
+                            'localizations' => ['fr' => ['display' => 'Votre nom']],
+                        ]],
+                    ],
+                ],
+            ],
+        ])->save();
+
+        $query = fn (string $args) => <<<GQL
+{
+    form($args) {
+        fields {
+            handle
+            display
+        }
+        sections {
+            display
+        }
+    }
+    forms(site: "fr") {
+        fields {
+            display
+        }
+    }
+}
+GQL;
+
+        ResourceAuthorizer::shouldReceive('isAllowed')->with('graphql', 'forms')->andReturnTrue();
+        ResourceAuthorizer::shouldReceive('allowedSubResources')->with('graphql', 'forms')->andReturn(['contact']);
+        ResourceAuthorizer::makePartial();
+
+        $this
+            ->withoutExceptionHandling()
+            ->post('/graphql', ['query' => $query('handle: "contact"')])
+            ->assertGqlOk()
+            ->assertJsonPath('data.form.fields.0.display', 'Your Name')
+            ->assertJsonPath('data.form.sections.0.display', 'Your Details')
+            ->assertJsonPath('data.forms.0.fields.0.display', 'Votre nom');
+
+        $this
+            ->withoutExceptionHandling()
+            ->post('/graphql', ['query' => $query('handle: "contact", site: "fr"')])
+            ->assertGqlOk()
+            ->assertJsonPath('data.form.fields.0.display', 'Votre nom')
+            ->assertJsonPath('data.form.sections.0.display', 'Vos coordonnées');
+    }
 }

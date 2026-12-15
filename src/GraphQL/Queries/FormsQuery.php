@@ -19,10 +19,19 @@ class FormsQuery extends Query
         return GraphQL::listOf(GraphQL::type(FormType::NAME));
     }
 
+    public function args(): array
+    {
+        return [
+            'site' => GraphQL::string(),
+        ];
+    }
+
     public function resolve($root, $args)
     {
         $allowed = ResourceAuthorizer::allowedSubResources('graphql', 'forms');
 
-        return Form::all()->filter(fn ($form) => in_array($form->handle(), $allowed));
+        return Form::all()
+            ->filter(fn ($form) => in_array($form->handle(), $allowed))
+            ->when($args['site'] ?? null, fn ($forms, $site) => $forms->map->in($site));
     }
 }

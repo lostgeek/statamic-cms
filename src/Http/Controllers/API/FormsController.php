@@ -15,7 +15,7 @@ class FormsController extends ApiController
         $this->abortIfDisabled();
 
         return app(FormResource::class)::collection(
-            $this->filterAllowedResources(Form::all())
+            $this->filterAllowedResources(Form::all())->map(fn ($form) => $this->inRequestedSite($form))
         );
     }
 
@@ -23,6 +23,11 @@ class FormsController extends ApiController
     {
         $this->abortIfDisabled();
 
-        return app(FormResource::class)::make($form);
+        return app(FormResource::class)::make($this->inRequestedSite($form));
+    }
+
+    private function inRequestedSite($form)
+    {
+        return is_string($site = request('site')) ? $form->in($site) : $form;
     }
 }

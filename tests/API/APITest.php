@@ -332,6 +332,52 @@ class APITest extends TestCase
     }
 
     #[Test]
+    public function it_localizes_a_form_for_the_requested_site()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        Facades\Config::set('statamic.api.resources.forms', true);
+
+        Facades\Form::make('contact')->title('Contact Us')->formFields([
+            'sections' => [
+                [
+                    'display' => 'Your Details',
+                    'localizations' => ['fr' => ['display' => 'Vos coordonnées']],
+                    'fields' => [
+                        ['handle' => 'name', 'field' => [
+                            'type' => 'short_answer',
+                            'display' => 'Your Name',
+                            'localizations' => ['fr' => ['display' => 'Votre nom']],
+                        ]],
+                    ],
+                ],
+            ],
+        ])->save();
+
+        $this
+            ->get('/api/forms/contact')
+            ->assertSuccessful()
+            ->assertJsonPath('data.sections.0.display', 'Your Details')
+            ->assertJsonPath('data.sections.0.fields.name.display', 'Your Name')
+            ->assertJsonMissingPath('data.sections.0.fields.name.localizations');
+
+        $this
+            ->get('/api/forms/contact?site=fr')
+            ->assertSuccessful()
+            ->assertJsonPath('data.sections.0.display', 'Vos coordonnées')
+            ->assertJsonPath('data.sections.0.fields.name.display', 'Votre nom')
+            ->assertJsonPath('data.fields.name.display', 'Votre nom');
+
+        $this
+            ->get('/api/forms?site=fr')
+            ->assertSuccessful()
+            ->assertJsonPath('data.0.fields.name.display', 'Votre nom');
+    }
+
+    #[Test]
     public function it_expands_imported_fieldset_sections_in_form_sections_and_pages()
     {
         Facades\Config::set('statamic.api.resources.forms', true);

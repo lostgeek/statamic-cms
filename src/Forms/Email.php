@@ -14,6 +14,7 @@ use Statamic\Facades\Config;
 use Statamic\Facades\Form;
 use Statamic\Facades\GlobalSet;
 use Statamic\Facades\Parse;
+use Statamic\Facades\Site as Sites;
 use Statamic\Fieldtypes\AutocompleteEditor;
 use Statamic\Fieldtypes\AutocompleteEditor\Mentions;
 use Statamic\Forms\Fields\FormField;
@@ -77,27 +78,37 @@ class Email extends Mailable
 
     public function build()
     {
-        $this->submissionData = $this->submission->toAugmentedArray();
-        $this->config = $this->parseConfig($this->config);
+        // Field labels and other translatable parts of the form are localized for
+        // the current site, so the email is built as the site it was submitted from.
+        $previousSite = Sites::current()->handle();
 
-        $subject = __((string) ($this->config['subject'] ?? ''));
-        $body = (string) ($this->config['body'] ?? '');
+        Sites::setCurrent($this->site->handle());
 
-        $this->mentionValues = SubmissionMentions::values(
-            $this->submission,
-            array_values(array_unique([
-                ...SubmissionMentions::handlesIn($subject),
-                ...SubmissionMentions::handlesIn($body, markdown: true),
-            ])),
-            $this->submissionData
-        );
+        try {
+            $this->submissionData = $this->submission->toAugmentedArray();
+            $this->config = $this->parseConfig($this->config);
 
-        $this
-            ->subject($this->renderSubject($subject))
-            ->addAddresses()
-            ->addViews()
-            ->addAttachments()
-            ->addData();
+            $subject = __((string) ($this->config['subject'] ?? ''));
+            $body = (string) ($this->config['body'] ?? '');
+
+            $this->mentionValues = SubmissionMentions::values(
+                $this->submission,
+                array_values(array_unique([
+                    ...SubmissionMentions::handlesIn($subject),
+                    ...SubmissionMentions::handlesIn($body, markdown: true),
+                ])),
+                $this->submissionData
+            );
+
+            $this
+                ->subject($this->renderSubject($subject))
+                ->addAddresses()
+                ->addViews()
+                ->addAttachments()
+                ->addData();
+        } finally {
+            Sites::setCurrent($previousSite);
+        }
     }
 
     protected function renderSubject(string $subject): string

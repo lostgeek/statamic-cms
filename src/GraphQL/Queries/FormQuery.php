@@ -28,12 +28,19 @@ class FormQuery extends Query
     {
         return [
             'handle' => GraphQL::string(),
+            'site' => GraphQL::string(),
         ];
     }
 
     public function resolve($root, $args)
     {
-        return Form::find($args['handle']);
+        $form = Form::find($args['handle']);
+
+        if ($form && ($site = $args['site'] ?? null)) {
+            return $form->in($site);
+        }
+
+        return $form;
     }
 
     public function subResourceArg()
