@@ -47,6 +47,29 @@ class FormCreateTest extends FormTestCase
     }
 
     #[Test]
+    public function it_renders_the_current_site_as_a_hidden_field_when_multisite_is_enabled()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        \Statamic\Facades\Site::setCurrent('fr');
+
+        $output = $this->tag('{{ form:contact }}{{ /form:contact }}');
+
+        $this->assertStringContainsString('<input type="hidden" name="_site" value="fr" />', $output);
+    }
+
+    #[Test]
+    public function it_does_not_render_the_site_as_a_hidden_field_on_a_single_site()
+    {
+        $output = $this->tag('{{ form:contact }}{{ /form:contact }}');
+
+        $this->assertStringNotContainsString('name="_site"', $output);
+    }
+
+    #[Test]
     public function it_renders_form_with_params()
     {
         $output = $this->tag('{{ form:contact redirect="/submitted" error_redirect="/errors" class="form" id="form" }}{{ /form:contact }}');

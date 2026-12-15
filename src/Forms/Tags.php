@@ -12,6 +12,7 @@ use Statamic\Facades\Antlers;
 use Statamic\Facades\Blink;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Form;
+use Statamic\Facades\Site;
 use Statamic\Facades\URL;
 use Statamic\Fields\Tab;
 use Statamic\Forms\JsDrivers\AbstractJsDriver;
@@ -143,6 +144,10 @@ class Tags extends BaseTags
 
         if ($form->hasMultiplePages()) {
             $params['page'] = Arr::get($this->currentPage(), 'id');
+        }
+
+        if (Site::multiEnabled()) {
+            $params['site'] = Site::current()->handle();
         }
 
         if (! $this->canParseContents()) {

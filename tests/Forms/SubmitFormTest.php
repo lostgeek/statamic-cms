@@ -154,6 +154,64 @@ class SubmitFormTest extends TestCase
     }
 
     #[Test]
+    public function it_uses_the_explicitly_given_site()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        $result = $this->action()->site('fr')->submit(['email' => 'test@example.com']);
+
+        $this->assertEquals('fr', $result->submission->site()->handle());
+    }
+
+    #[Test]
+    public function it_falls_back_to_the_referrer_when_the_given_site_does_not_exist()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        request()->headers->set('referer', 'http://localhost/fr/contact');
+
+        $result = $this->action()->site('de')->submit(['email' => 'test@example.com']);
+
+        $this->assertEquals('fr', $result->submission->site()->handle());
+    }
+
+    #[Test]
+    public function it_accepts_the_site_as_a_request_parameter()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        $this
+            ->post('/!/forms/contact', ['email' => 'test@example.com', '_site' => 'fr'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertEquals('fr', $this->form->querySubmissions()->first()->site()->handle());
+    }
+
+    #[Test]
+    public function it_ignores_an_unknown_site_request_parameter()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        $this
+            ->post('/!/forms/contact', ['email' => 'test@example.com', '_site' => 'nope'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertEquals('en', $this->form->querySubmissions()->first()->site()->handle());
+    }
+
+    #[Test]
     public function it_saves_submission_when_store_is_enabled()
     {
         $this->assertEmpty($this->form->querySubmissions()->get());

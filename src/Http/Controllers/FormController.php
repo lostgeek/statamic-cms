@@ -11,6 +11,7 @@ use Statamic\Contracts\Forms\Submission;
 use Statamic\Exceptions\FormRestrictedException;
 use Statamic\Exceptions\SilentFormFailureException;
 use Statamic\Facades\Form;
+use Statamic\Facades\Site;
 use Statamic\Facades\URL;
 use Statamic\Forms\Exceptions\FileContentTypeRequiredException;
 use Statamic\Forms\SubmissionResult;
@@ -29,6 +30,10 @@ class FormController extends Controller
         $params = $this->params($request);
 
         $action->form($form);
+
+        if (is_string($site = $request->input('_site')) && Site::get($site)) {
+            $action->site($site);
+        }
 
         if ($form->hasMultiplePages()) {
             $action->page($form->formFields()->pages()->first()['id']);

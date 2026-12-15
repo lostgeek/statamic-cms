@@ -17,6 +17,7 @@ use Statamic\Facades\AssetContainer;
 use Statamic\Facades\Site;
 use Statamic\Forms\Logic\PageLogic;
 use Statamic\Rules\AllowedFile;
+use Statamic\Sites\Site as SiteInstance;
 use Statamic\Support\Arr;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
@@ -28,6 +29,7 @@ class SubmitForm
     protected ?string $page = null;
     protected ?Submission $submission = null;
     protected bool $retainedSpam = false;
+    protected ?string $site = null;
 
     public function form(Form $form): static
     {
@@ -39,6 +41,16 @@ class SubmitForm
     public function page(string $page): static
     {
         $this->page = $page;
+
+        return $this;
+    }
+
+    /**
+     * Explicitly set the site the submission is made from, rather than detecting it from the referrer.
+     */
+    public function site(SiteInstance|string|null $site): static
+    {
+        $this->site = $site instanceof SiteInstance ? $site->handle() : $site;
 
         return $this;
     }
@@ -78,7 +90,7 @@ class SubmitForm
 
         $this->validate($data, $files);
 
-        $this->submission = $this->submission ?? $this->form->makeSubmission()->asPartial()->site($this->site());
+        $this->submission = $this->submission ?? $this->form->makeSubmission()->asPartial()->site($this->resolveSite());
 
         try {
             $uploadedAssets = $this->submission->uploadFiles($files);
@@ -167,8 +179,12 @@ class SubmitForm
         return $data;
     }
 
-    private function site()
+    private function resolveSite(): ?SiteInstance
     {
+        if ($this->site && ($site = Site::get($this->site))) {
+            return $site;
+        }
+
         $previousUrl = ($referrer = request()->header('referer'))
             ? url()->to($referrer)
             : session()->previousUrl();
@@ -334,7 +350,7 @@ class SubmitForm
             $validator->setRules($this->filterRules($validator->getRulesWithoutPlaceholders(), $only));
         }
 
-        $this->withLocale($this->site()?->lang(), fn () => $validator->validate());
+        $this->withLocale($this->resolveSite()?->lang(), fn () => $validator->validate());
     }
 
     private function withFileUploadRules(array $rules, $fields, array $files): array
