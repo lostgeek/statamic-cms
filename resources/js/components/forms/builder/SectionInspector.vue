@@ -2,8 +2,9 @@
 import { Field, Icon, Input } from '@ui';
 import { injectBuilderContext } from '@/pages/forms/Builder.vue';
 import { watchEdits } from '@/composables/forms/watch-edits';
+import TranslationFields from './TranslationFields.vue';
 
-const { dirty, inspecting: section } = injectBuilderContext();
+const { dirty, inspecting: section, localizableSites = [] } = injectBuilderContext();
 
 watchEdits(section, () => section.value.display, dirty);
 </script>
@@ -28,6 +29,11 @@ watchEdits(section, () => section.value.display, dirty);
             <Field :label="__('Label')">
                 <Input v-model="section.display" :placeholder="__('Section')" focus />
             </Field>
+
+            <template v-if="localizableSites.length">
+                <h3 class="pt-4 text-sm font-medium antialiased">{{ __('Translations') }}</h3>
+                <TranslationFields :item="section" :fields="[{ key: 'display', label: __('Label') }]" />
+            </template>
         </div>
     </div>
 </template>

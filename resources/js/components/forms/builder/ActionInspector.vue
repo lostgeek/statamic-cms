@@ -8,12 +8,14 @@ import { injectBuilderContext } from '@/pages/forms/Builder.vue';
 import { watchEdits } from '@/composables/forms/watch-edits';
 import { __ } from '@/bootstrap/globals';
 import { expandImportedFields } from '@/composables/forms/suggestable-fields';
+import TranslationFields from './TranslationFields.vue';
 
-const { dirty, fieldtypes, inspecting: page, pages } = injectBuilderContext();
+const { dirty, fieldtypes, inspecting: page, localizableSites = [], pages } = injectBuilderContext();
 
 enum ActionInspectorTabs {
     Settings = 'settings',
     Logic = 'logic',
+    Translations = 'translations',
 }
 
 const props = defineProps({
@@ -30,6 +32,13 @@ const isLastPage = computed(() => pageIndex.value === pages.value.length - 1);
 const title = computed(() => isLastPage.value ? __('Submit button') : __('Page Buttons'));
 const submitButtonLabel = computed(() => isLastPage.value ? __('Submit Button Label') : __('Next Button Label'));
 const submitButtonPlaceholder = computed(() => isLastPage.value ? __('Submit') : __('Next Page'));
+
+const translationFields = computed(() => [
+    { key: 'button_label', label: submitButtonLabel.value, placeholder: submitButtonPlaceholder.value },
+    ...(!isFirstPage.value && page.value.show_previous_button
+        ? [{ key: 'previous_page_label', label: __('Previous Button Label'), placeholder: __('Previous Page') }]
+        : []),
+]);
 
 const fieldsets = usePage().props.fieldsets;
 
@@ -98,6 +107,7 @@ const removePreviousButton = () => {
             <TabList class="inline-flex flex-wrap [&_button]:w-auto! mb-4 mx-0!">
                 <TabTrigger :name="ActionInspectorTabs.Settings" :text="__('Settings')" />
                 <TabTrigger v-if="!isLastPage" :name="ActionInspectorTabs.Logic" :text="__('Logic')" />
+                <TabTrigger v-if="localizableSites.length" :name="ActionInspectorTabs.Translations" :text="__('Translations')" />
             </TabList>
 
             <TabContent :name="ActionInspectorTabs.Settings">
@@ -164,6 +174,12 @@ const removePreviousButton = () => {
                         :page-destination-options
                         :fieldtypes
                     />
+                </div>
+            </TabContent>
+
+            <TabContent v-if="localizableSites.length" :name="ActionInspectorTabs.Translations">
+                <div class="pt-8">
+                    <TranslationFields :item="page" :fields="translationFields" />
                 </div>
             </TabContent>
         </Tabs>

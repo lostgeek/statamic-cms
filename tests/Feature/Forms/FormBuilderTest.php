@@ -256,6 +256,86 @@ class FormBuilderTest extends TestCase
     }
 
     #[Test]
+    public function it_keeps_localizations_when_updating_form_fields()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        $user = tap(User::make()->makeSuper())->save();
+        $form = tap(Form::make('test'))->save();
+
+        $payload = [
+            'pages' => [
+                [
+                    '_id' => 'page1',
+                    'display' => 'Step one',
+                    'localizations' => [
+                        'fr' => ['display' => 'Première étape', 'button_label' => '', 'rules' => 'nope'],
+                        'de' => ['display' => 'Schritt eins'],
+                    ],
+                    'sections' => [
+                        [
+                            '_id' => 'section1',
+                            'display' => 'Contact Info',
+                            'localizations' => ['fr' => ['display' => 'Coordonnées', 'fields' => 'nope']],
+                            'fields' => [
+                                [
+                                    '_id' => 'field1',
+                                    'handle' => 'name',
+                                    'type' => 'inline',
+                                    'fieldtype' => 'short_answer',
+                                    'config' => [
+                                        'type' => 'short_answer',
+                                        'display' => 'Your Name',
+                                        'localizations' => ['fr' => ['display' => 'Votre nom']],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $this
+            ->actingAs($user)
+            ->patch(cp_route('forms.builder.update', $form->handle()), $payload)
+            ->assertSuccessful();
+
+        $contents = Form::find('test')->formFields()->contents();
+
+        $this->assertEquals(['fr' => ['display' => 'Première étape']], $contents['pages'][0]['localizations']);
+        $this->assertEquals(['fr' => ['display' => 'Coordonnées']], $contents['pages'][0]['sections'][0]['localizations']);
+        $this->assertEquals(
+            ['fr' => ['display' => 'Votre nom']],
+            $contents['pages'][0]['sections'][0]['fields'][0]['field']['localizations']
+        );
+
+        $this
+            ->actingAs($user)
+            ->get(cp_route('forms.builder.edit', $form->handle()))
+            ->assertInertia(fn ($page) => $page
+                ->where('localizableSites', [['handle' => 'fr', 'name' => 'fr']])
+                ->where('initialFormFields.pages.0.localizations.fr.display', 'Première étape')
+                ->where('initialFormFields.pages.0.sections.0.localizations.fr.display', 'Coordonnées')
+                ->where('initialFormFields.pages.0.sections.0.fields.0.config.localizations.fr.display', 'Votre nom'));
+    }
+
+    #[Test]
+    public function it_has_no_localizable_sites_on_a_single_site()
+    {
+        $user = tap(User::make()->makeSuper())->save();
+        $form = tap(Form::make('test'))->save();
+
+        $this
+            ->actingAs($user)
+            ->get(cp_route('forms.builder.edit', $form->handle()))
+            ->assertInertia(fn ($page) => $page->where('localizableSites', []));
+    }
+
+    #[Test]
     public function it_can_update_form_fields()
     {
         $this->setTestRoles(['test' => ['access cp', 'configure forms']]);

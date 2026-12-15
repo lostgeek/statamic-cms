@@ -39,6 +39,7 @@ class FormBuilderController extends CpController
             'can' => $this->formAbilities($form),
             'initialFormFields' => $this->toVueObject($form->formFields()),
             'formsProInstalled' => Statamic::formsProInstalled(),
+            'localizableSites' => $this->localizableSites(),
             'fieldtypes' => $this->fieldtypes()->map(fn (FormFieldtype $fieldtype): array => [
                 ...$fieldtype->toArray(),
                 'preview' => $this->fieldtypePreview($fieldtype),

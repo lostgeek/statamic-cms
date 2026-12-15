@@ -25,10 +25,14 @@ class FormFieldsController extends CpController
 
         $request->validate([
             'type' => 'required',
-            'values' => 'required|array',
+            'values' => $request->boolean('localizations') ? 'present|array' : 'required|array',
         ]);
 
         $fieldtype = FormFieldtypeRepository::find($request->type);
+
+        if ($request->boolean('localizations')) {
+            return $this->editLocalizations($request, $fieldtype);
+        }
 
         $blueprint = $this->blueprint($fieldtype->configBlueprint());
 
@@ -66,12 +70,16 @@ class FormFieldsController extends CpController
 
         $request->validate([
             'type' => 'required',
-            'values' => 'required|array',
+            'values' => $request->boolean('localizations') ? 'present|array' : 'required|array',
             'id' => 'nullable',
             'fields' => 'sometimes|array',
         ]);
 
         $fieldtype = FormFieldtypeRepository::find($request->type);
+
+        if ($request->boolean('localizations')) {
+            return $this->updateLocalizations($request, $fieldtype);
+        }
 
         $blueprint = $this->blueprint($fieldtype->configBlueprint(), nested: $request->has('fields'));
 
@@ -92,6 +100,59 @@ class FormFieldsController extends CpController
             'values' => $values,
             'preview' => $this->fieldtypePreview($fieldtype, $values),
         ];
+    }
+
+    /**
+     * The values of a single site's localizations, ready for the publish fields.
+     */
+    private function editLocalizations(Request $request, FormFieldtype $fieldtype): array
+    {
+        $blueprint = $this->localizableBlueprint($fieldtype);
+
+        $fields = $blueprint
+            ->fields()
+            ->addValues(Arr::only($request->values, $fieldtype->localizableConfigKeys()))
+            ->preProcess();
+
+        return [
+            'blueprint' => $blueprint->toPublishArray(),
+            'values' => $fields->values()->all(),
+            'meta' => $fields->meta(),
+        ];
+    }
+
+    private function updateLocalizations(Request $request, FormFieldtype $fieldtype): array
+    {
+        $values = $this->localizableBlueprint($fieldtype)
+            ->fields()
+            ->addValues(Arr::only($request->values, $fieldtype->localizableConfigKeys()))
+            ->process()
+            ->values()
+            ->filter(fn ($value) => filled($value))
+            ->all();
+
+        return ['values' => $values];
+    }
+
+    /**
+     * A site may leave anything untranslated, so the fields lose their validation and defaults.
+     */
+    private function localizableBlueprint(FormFieldtype $fieldtype)
+    {
+        $keys = $fieldtype->localizableConfigKeys();
+
+        $fields = collect($this->blueprint($fieldtype->configBlueprint())->contents()['tabs']['main']['sections'][0]['fields'])
+            ->filter(fn (array $item) => in_array($item['handle'], $keys) && ($item['field']['type'] ?? null) !== 'hidden')
+            ->map(fn (array $item) => [
+                'handle' => $item['handle'],
+                'field' => Arr::except($item['field'], ['validate', 'default', 'focus', 'if', 'unless']),
+            ])
+            ->values()
+            ->all();
+
+        return Blueprint::make()->setContents([
+            'tabs' => ['main' => ['sections' => [['fields' => $fields]]]],
+        ]);
     }
 
     private function validateNestedField(Request $request, Fields $fields): void

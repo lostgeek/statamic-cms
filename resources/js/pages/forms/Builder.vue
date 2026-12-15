@@ -54,6 +54,7 @@ const props = defineProps<{
     formsProInstalled: boolean,
     fieldtypes: array,
     action: string,
+    localizableSites?: Array<{ handle: string, name: string }>,
 }>();
 
 const formFields = ref<object>(props.initialFormFields);
@@ -65,6 +66,8 @@ const isLeftPanelOpen = ref<boolean>(false);
 const isRightPanelOpen = ref<boolean>(false);
 const saveBinding = ref<Binding>(null);
 const errors = ref<Record<string, Record<string, string[]>>>({});
+const localizableSites = props.localizableSites ?? [];
+const translationSite = ref<string | null>(localizableSites[0]?.handle ?? null);
 
 const pages = computed(() => formFields.value.pages);
 const allSections = computed(() => pages.value.flatMap(page => page.sections));
@@ -397,11 +400,13 @@ provideBuilderContext({
     isDirty,
     isLeftPanelOpen,
     isRightPanelOpen,
+    localizableSites,
     onBeforeSave,
     pages,
     showFieldDirection: true,
     toggleLeftPanel,
     toggleRightPanel,
+    translationSite,
     withoutDirtying,
 });
 

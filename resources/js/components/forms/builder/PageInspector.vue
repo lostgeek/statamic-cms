@@ -3,11 +3,13 @@ import { Button, ConfirmationModal, Field, Icon, Input, TabContent, TabList, Tab
 import { computed, ref } from 'vue';
 import { injectBuilderContext } from '@/pages/forms/Builder.vue';
 import { watchEdits } from '@/composables/forms/watch-edits';
+import TranslationFields from './TranslationFields.vue';
 
-const { deletePage, dirty, inspecting: page, pages, showFieldDirection } = injectBuilderContext();
+const { deletePage, dirty, inspecting: page, localizableSites = [], pages, showFieldDirection } = injectBuilderContext();
 
 enum PageInspectorTabs {
     Settings = 'settings',
+    Translations = 'translations',
 }
 
 const confirmingDelete = ref(false);
@@ -33,6 +35,7 @@ watchEdits(page, () => page.value.instructions, dirty);
         <Tabs v-model:modelValue="activeTab" :unmount-on-hide="false">
             <TabList class="inline-flex flex-wrap [&_button]:w-auto! mb-4 mx-0!">
                 <TabTrigger :name="PageInspectorTabs.Settings" :text="__('Settings')" />
+                <TabTrigger v-if="localizableSites.length" :name="PageInspectorTabs.Translations" :text="__('Translations')" />
             </TabList>
 
             <TabContent :name="PageInspectorTabs.Settings">
@@ -67,6 +70,17 @@ watchEdits(page, () => page.value.instructions, dirty);
                 </div>
             </TabContent>
 
+            <TabContent v-if="localizableSites.length" :name="PageInspectorTabs.Translations">
+                <div class="pt-8">
+                    <TranslationFields
+                        :item="page"
+                        :fields="[
+                            { key: 'display', label: __('Label'), placeholder: placeholderTitle },
+                            { key: 'instructions', label: __('Help Text'), type: 'textarea' },
+                        ]"
+                    />
+                </div>
+            </TabContent>
         </Tabs>
 
         <ConfirmationModal

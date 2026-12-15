@@ -179,4 +179,69 @@ class FormFieldsControllerTest extends TestCase
         $this->assertEquals('Favorite Color', $preview['config']['display']);
         $this->assertEquals('Enter a color', $preview['config']['placeholder']);
     }
+
+    #[Test]
+    public function it_returns_the_localizable_config_of_a_field_for_editing()
+    {
+        $form = tap(Form::make('test'))->save();
+
+        $data = $this
+            ->actingAs(tap(User::make()->makeSuper())->save())
+            ->post(cp_route('forms.builder.fields.edit', $form->handle()), [
+                'type' => 'dropdown',
+                'localizations' => true,
+                'values' => [
+                    'display' => 'Couleur',
+                    'options' => ['red' => 'Rouge'],
+                    'multiple' => true,
+                ],
+            ])
+            ->assertSuccessful()
+            ->json();
+
+        $fields = collect($data['blueprint']['tabs'][0]['sections'][0]['fields']);
+
+        $this->assertEquals(['display', 'instructions', 'placeholder', 'options'], $fields->pluck('handle')->all());
+        $this->assertNull($fields->firstWhere('handle', 'display')['validate'] ?? null);
+        $this->assertEquals('Couleur', $data['values']['display']);
+        $this->assertArrayNotHasKey('multiple', $data['values']);
+        $this->assertArrayHasKey('options', $data['meta']);
+    }
+
+    #[Test]
+    public function it_edits_the_localizable_config_of_a_field_without_any_values()
+    {
+        $form = tap(Form::make('test'))->save();
+
+        $this
+            ->actingAs(tap(User::make()->makeSuper())->save())
+            ->postJson(cp_route('forms.builder.fields.edit', $form->handle()), [
+                'type' => 'short_answer',
+                'localizations' => true,
+                'values' => [],
+            ])
+            ->assertSuccessful()
+            ->assertJsonPath('values.display', null);
+    }
+
+    #[Test]
+    public function it_processes_the_localizable_config_of_a_field_on_update()
+    {
+        $form = tap(Form::make('test'))->save();
+
+        $this
+            ->actingAs(tap(User::make()->makeSuper())->save())
+            ->postJson(cp_route('forms.builder.fields.update', $form->handle()), [
+                'type' => 'short_answer',
+                'localizations' => true,
+                'values' => [
+                    'display' => 'Nom',
+                    'instructions' => '',
+                    'placeholder' => null,
+                    'validate' => ['required'],
+                ],
+            ])
+            ->assertSuccessful()
+            ->assertExactJson(['values' => ['display' => 'Nom']]);
+    }
 }

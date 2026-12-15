@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Statamic\Contracts\Forms\Form;
+use Statamic\Facades\Site;
 use Statamic\Forms\Fields\FormFields;
 use Statamic\Forms\Fields\FormFieldTransformer;
 use Statamic\Forms\Fields\FormFieldtype;
@@ -110,6 +111,7 @@ trait ManagesFormFields
             'button_label' => $page['button_label'] ?? null,
             'show_previous_button' => $page['show_previous_button'] ?? filled($page['previous_page_label'] ?? null),
             'previous_page_label' => $page['previous_page_label'] ?? null,
+            'localizations' => $page['localizations'] ?? null,
             'rules' => collect($page['rules'] ?? [])->map(function (array $rule): array {
                 return [
                     '_id' => Str::random(),
@@ -148,6 +150,34 @@ trait ManagesFormFields
         ]);
     }
 
+    private function localizableSites(): array
+    {
+        if (! Site::multiEnabled()) {
+            return [];
+        }
+
+        return Site::all()
+            ->reject(fn ($site) => $site->handle() === Site::default()->handle())
+            ->map(fn ($site) => ['handle' => $site->handle(), 'name' => __($site->name())])
+            ->values()
+            ->all();
+    }
+
+    private function localizations(mixed $localizations, array $keys): ?array
+    {
+        if (! is_array($localizations)) {
+            return null;
+        }
+
+        $localizations = collect($localizations)
+            ->filter(fn ($values, $site) => is_array($values) && Site::get($site))
+            ->map(fn (array $values) => collect($values)->only($keys)->filter(fn ($value) => is_string($value) && $value !== '')->all())
+            ->filter()
+            ->all();
+
+        return $localizations ?: null;
+    }
+
     private function setFormFields(Request $request, Form $form): Form
     {
         $pages = collect($request->pages)->map(function (array $page) {
@@ -158,6 +188,7 @@ trait ManagesFormFields
                 'button_label' => $page['button_label'] ?? null,
                 'show_previous_button' => $page['show_previous_button'] ?? false,
                 'previous_page_label' => $page['previous_page_label'] ?? null,
+                'localizations' => $this->localizations($page['localizations'] ?? null, FormFields::LOCALIZABLE_PAGE_KEYS),
                 'rules' => collect($page['rules'] ?? [])
                     ->map(fn (array $rule) => Arr::only($rule, ['conditions', 'destination']))
                     ->map(function (array $rule) {
@@ -175,7 +206,8 @@ trait ManagesFormFields
                 'sections' => collect($page['sections'])->map(function (array $section) {
                     return Arr::removeNullValues([
                         'display' => $section['display'] ?? null,
-                        ...Arr::except($section, ['_id', 'collapsed', 'display', 'fields']),
+                        ...Arr::except($section, ['_id', 'collapsed', 'display', 'fields', 'localizations']),
+                        'localizations' => $this->localizations($section['localizations'] ?? null, FormFields::LOCALIZABLE_SECTION_KEYS),
                         'fields' => collect($section['fields'])
                             ->reject(fn (array $field) => $field['type'] === 'link_fields')
                             ->map(fn (array $field) => FormFieldTransformer::fromVue($field))

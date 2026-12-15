@@ -12,6 +12,8 @@ import { categories, categoryColorClasses, collectsValue } from './categories';
 import { LOGIC_KEYS, writeFieldConditions } from '@/composables/forms/field-conditions';
 import { addConfigOverrides, removeConfigOverrides } from '@/composables/forms/config-overrides';
 import { expandImportedFields } from '@/composables/forms/suggestable-fields';
+import { withSiteLocalizations } from '@/composables/forms/localizations';
+import FieldTranslations from './FieldTranslations.vue';
 import { KEYS as FIELD_CONDITIONS_KEYS } from '@/components/field-conditions/Constants.js';
 import debounce from '@/util/debounce';
 
@@ -20,7 +22,7 @@ const cache = new Map<string, { fieldtype: any; blueprint: any; values: any; met
 const latestUpdates = new WeakMap<object, number>();
 let updateCount = 0;
 
-const { dirty, errors: contextErrors, fieldtypes, form, inspecting: field, onBeforeSave, pages, showFieldDirection, withoutDirtying } = injectBuilderContext();
+const { dirty, errors: contextErrors, fieldtypes, form, inspecting: field, localizableSites = [], onBeforeSave, pages, showFieldDirection, withoutDirtying } = injectBuilderContext();
 
 const errors = computed(() => {
     const result = {};
@@ -41,6 +43,7 @@ enum FieldInspectorTabs {
     Settings = 'settings',
     Logic = 'logic',
     Validation = 'validation',
+    Translations = 'translations',
 }
 
 const loading = ref(true);
@@ -245,6 +248,38 @@ const updateFieldConditions = (conditions: Record<string, any>) => {
     dirty();
 };
 
+// A site's translations are edited apart from the settings, and are written straight
+// to the field so they're never waiting on a settings update when the form is saved.
+const updateLocalizations = (target, site, siteValues) => {
+    const apply = (config) => {
+        const localizations = withSiteLocalizations(config.localizations, site, siteValues);
+
+        if (localizations) {
+            config.localizations = localizations;
+        } else {
+            delete config.localizations;
+        }
+    };
+
+    apply(target.config);
+
+    target.config.localizations
+        ? addConfigOverrides(target, ['localizations'])
+        : removeConfigOverrides(target, ['localizations']);
+
+    cache.delete(target._id);
+
+    if (valuesField !== target || !values.value) return;
+
+    const next = clone(values.value);
+    apply(next);
+
+    if (JSON.stringify(next.localizations) === JSON.stringify(values.value.localizations)) return;
+
+    skipNextPreviewUpdate = true;
+    withoutDirtying(() => apply(values.value));
+};
+
 watch(field, () => {
     flushUpdates();
 
@@ -328,6 +363,7 @@ onBeforeUnmount(() => {
                 <TabTrigger :name="FieldInspectorTabs.Settings" :text="__('Settings')" />
                 <TabTrigger :name="FieldInspectorTabs.Logic" :text="__('Logic')" />
                 <TabTrigger v-if="shouldShowValidationTab" :name="FieldInspectorTabs.Validation" :text="__('Validation')" />
+                <TabTrigger v-if="localizableSites.length" :name="FieldInspectorTabs.Translations" :text="__('Translations')" />
             </TabList>
 
             <TabContent :name="FieldInspectorTabs.Settings">
@@ -432,6 +468,30 @@ onBeforeUnmount(() => {
                     </div>
 
                     <FieldValidationBuilder :key="field._id" :config="values" :show-unique-value-rules="false" @updated="values.validate = $event" />
+                </div>
+            </TabContent>
+
+            <TabContent v-if="localizableSites.length" :name="FieldInspectorTabs.Translations">
+                <div class="space-y-6 pt-8">
+                    <div data-field-settings>
+                        <div class="mb-1.5 flex min-w-0 items-center gap-1.5 text-[13px] text-gray-600 dark:text-gray-400">
+                            <Icon :name="field.icon" class="size-[13px] shrink-0" aria-hidden="true" />
+                            <span class="truncate">{{ __(fieldtypeTitle) }}</span>
+                        </div>
+                        <a :href="`#field-${field._id}`" class="flex w-fit max-w-full items-center gap-1.5 text-xl font-medium antialiased">
+                            <span class="truncate">{{ __(field.config.display) }}</span>
+                            <div v-if="showFieldDirection" class="grid *:[grid-area:1/1]">
+                                <Icon name="arrow-up" data-field-direction-up aria-hidden="true" />
+                                <Icon name="arrow-down" data-field-direction-down aria-hidden="true" />
+                            </div>
+                        </a>
+                    </div>
+
+                    <FieldTranslations
+                        :field
+                        :active="activeTab === FieldInspectorTabs.Translations"
+                        @updated="updateLocalizations"
+                    />
                 </div>
             </TabContent>
         </Tabs>
