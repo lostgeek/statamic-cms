@@ -91,6 +91,31 @@ class ConnectionLogicTest extends TestCase
         $this->assertEquals($passes, ConnectionLogic::passes($config, $submission));
     }
 
+    #[Test]
+    public function it_evaluates_conditions_against_the_site_of_the_submission()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        $form = tap(Form::make('test')->formFields([
+            'fields' => [
+                ['handle' => 'site', 'field' => ['type' => 'text']],
+            ],
+        ]))->save();
+
+        $submission = $form->makeSubmission()->site('fr')->data(['site' => 'en']);
+
+        $condition = fn (string $field, string $value) => ['conditions' => [
+            ['field' => $field, 'operator' => 'equals', 'value' => $value, 'join' => 'and'],
+        ]];
+
+        $this->assertTrue(ConnectionLogic::passes($condition('_site', 'fr'), $submission));
+        $this->assertFalse(ConnectionLogic::passes($condition('_site', 'en'), $submission));
+        $this->assertTrue(ConnectionLogic::passes($condition('site', 'en'), $submission));
+    }
+
     public static function passesProvider(): array
     {
         $matching = [['field' => 'how_did_you_hear', 'operator' => 'equals', 'value' => 'friend', 'join' => 'and']];

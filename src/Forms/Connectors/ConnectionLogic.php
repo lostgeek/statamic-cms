@@ -9,6 +9,12 @@ use Statamic\Support\Str;
 
 class ConnectionLogic
 {
+    /**
+     * The handle conditions use to target the site a submission was made from.
+     * It is underscore prefixed so it can never clash with a form field.
+     */
+    public const string SITE_FIELD = '_site';
+
     public static function preProcess(array $conditions): array
     {
         return collect($conditions)
@@ -36,6 +42,9 @@ class ConnectionLogic
             return true;
         }
 
-        return (new RuleEvaluator)->passes($config['conditions'], $submission->toArray());
+        return (new RuleEvaluator)->passes($config['conditions'], [
+            ...$submission->toArray(),
+            self::SITE_FIELD => $submission->site()->handle(),
+        ]);
     }
 }

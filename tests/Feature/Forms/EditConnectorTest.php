@@ -52,6 +52,47 @@ class EditConnectorTest extends TestCase
     }
 
     #[Test]
+    public function it_suggests_the_site_as_a_condition_field_when_multisite_is_enabled()
+    {
+        $this->setSites([
+            'en' => ['name' => 'English', 'url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['name' => 'French', 'url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        $this->setTestRoles(['test' => ['access cp', 'edit forms', 'view form submissions']]);
+        $user = tap(User::make()->assignRole('test'))->save();
+        $form = tap(Form::make('test')->formFields([
+            'fields' => [['handle' => 'name', 'field' => ['type' => 'short_answer']]],
+        ]))->save();
+
+        $this
+            ->actingAs($user)
+            ->get(cp_route('forms.connect.edit', [$form->handle(), 'email']))
+            ->assertSuccessful()
+            ->assertInertia(fn ($page) => $page
+                ->has('suggestableFields', 2)
+                ->where('suggestableFields.0.handle', 'name')
+                ->where('suggestableFields.1.handle', '_site')
+                ->where('suggestableFields.1.config.options', ['en' => 'English', 'fr' => 'French']));
+    }
+
+    #[Test]
+    public function it_does_not_suggest_the_site_as_a_condition_field_on_a_single_site()
+    {
+        $this->setTestRoles(['test' => ['access cp', 'edit forms', 'view form submissions']]);
+        $user = tap(User::make()->assignRole('test'))->save();
+        $form = tap(Form::make('test')->formFields([
+            'fields' => [['handle' => 'name', 'field' => ['type' => 'short_answer']]],
+        ]))->save();
+
+        $this
+            ->actingAs($user)
+            ->get(cp_route('forms.connect.edit', [$form->handle(), 'email']))
+            ->assertSuccessful()
+            ->assertInertia(fn ($page) => $page->has('suggestableFields', 1));
+    }
+
+    #[Test]
     public function it_404s_if_the_connector_doesnt_exist()
     {
         $this->setTestRoles(['test' => ['access cp', 'edit forms', 'view form submissions']]);

@@ -7,12 +7,16 @@ use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 use Statamic\Exceptions\NotFoundHttpException;
 use Statamic\Facades\FormConnector;
+use Statamic\Facades\Site;
+use Statamic\Forms\Connectors\ConnectionLogic;
 use Statamic\Forms\Connectors\Connector;
 use Statamic\Forms\Fields\FormField;
 use Statamic\Http\Controllers\CP\CpController;
 use Statamic\Http\Controllers\CP\Forms\Concerns\ProvidesFormAbilities;
 use Statamic\Http\Controllers\CP\Forms\Concerns\ProvidesFormProps;
 use Statamic\Support\Arr;
+
+use function Statamic\trans as __;
 
 class FormConnectController extends CpController
 {
@@ -95,6 +99,21 @@ class FormConnectController extends CpController
                 ]),
             ])
             ->values()
+            ->when(Site::multiEnabled(), fn ($fields) => $fields->push($this->suggestableSiteField()))
             ->all();
+    }
+
+    private function suggestableSiteField(): array
+    {
+        return [
+            'handle' => ConnectionLogic::SITE_FIELD,
+            'icon' => 'site',
+            'category' => 'other',
+            'config' => [
+                'type' => 'dropdown',
+                'display' => __('Site'),
+                'options' => Site::all()->map(fn ($site) => __($site->name()))->all(),
+            ],
+        ];
     }
 }
