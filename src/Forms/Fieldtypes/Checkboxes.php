@@ -26,6 +26,7 @@ class Checkboxes extends FormFieldtype
     {
         return [
             'options' => [
+                'localizable' => true,
                 'display' => __('Options'),
                 'instructions' => __('statamic::fieldtypes.checkboxes.config.options'),
                 'type' => 'array',

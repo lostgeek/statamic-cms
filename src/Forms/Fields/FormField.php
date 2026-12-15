@@ -65,6 +65,7 @@ class FormField
             'display' => [
                 'display' => __('Label'),
                 'type' => 'text',
+                'localizable' => true,
                 'focus' => true,
                 'validate' => 'required',
             ],
@@ -87,6 +88,7 @@ class FormField
                 'display' => __('Help Text'),
                 'instructions' => __('statamic::messages.form_fields_instructions_instructions'),
                 'type' => 'textarea',
+                'localizable' => true,
             ],
         ])->map(fn ($field, $handle) => compact('handle', 'field'))->values()->all();
 

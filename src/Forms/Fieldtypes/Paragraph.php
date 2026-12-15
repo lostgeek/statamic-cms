@@ -29,6 +29,7 @@ class Paragraph extends FormFieldtype
             'handle' => FormField::commonFieldOptions()->get('handle')->config(),
             'instructions' => ['type' => 'hidden'],
             'text' => [
+                'localizable' => true,
                 'display' => __('Text'),
                 'type' => 'textarea',
                 'validate' => 'required',

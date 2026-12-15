@@ -25,6 +25,7 @@ class Toggle extends FormFieldtype
     {
         return [
             'inline_label' => [
+                'localizable' => true,
                 'display' => __('Inline Label'),
                 'instructions' => __('statamic::fieldtypes.toggle.config.inline_label'),
                 'type' => 'text',

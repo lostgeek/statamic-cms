@@ -41,16 +41,19 @@ class OpinionScale extends FormFieldtype
                 'placeholder' => 10,
             ],
             'low_label' => [
+                'localizable' => true,
                 'display' => __('Low Label'),
                 'instructions' => __('statamic::form-fieldtypes.opinion_scale.config.low_label.instructions'),
                 'type' => 'text',
             ],
             'middle_label' => [
+                'localizable' => true,
                 'display' => __('Middle Label'),
                 'instructions' => __('statamic::form-fieldtypes.opinion_scale.config.middle_label.instructions'),
                 'type' => 'text',
             ],
             'high_label' => [
+                'localizable' => true,
                 'display' => __('High Label'),
                 'instructions' => __('statamic::form-fieldtypes.opinion_scale.config.high_label.instructions'),
                 'type' => 'text',

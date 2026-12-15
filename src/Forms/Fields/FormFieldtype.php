@@ -182,6 +182,23 @@ abstract class FormFieldtype implements Arrayable
         self::appendConfigFields([$field => $config]);
     }
 
+    /**
+     * The config keys whose values may be overridden per site.
+     *
+     * A config field opts in by setting "localizable" to true.
+     */
+    public function localizableConfigKeys(): array
+    {
+        return collect($this->configFieldItems())
+            ->merge($this->extraConfigFieldItems())
+            ->filter(fn ($field) => is_array($field) && ($field['localizable'] ?? false))
+            ->keys()
+            ->merge(FormFields::LOCALIZABLE_FIELD_KEYS)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public function configBlueprint(): Blueprint
     {
         return (new Blueprint)->setContents([

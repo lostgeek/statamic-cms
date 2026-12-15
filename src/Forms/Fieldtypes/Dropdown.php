@@ -27,6 +27,7 @@ class Dropdown extends FormFieldtype
     {
         return [
             'placeholder' => [
+                'localizable' => true,
                 'display' => __('Placeholder'),
                 'instructions' => __('statamic::fieldtypes.select.config.placeholder'),
                 'type' => 'text',
@@ -34,6 +35,7 @@ class Dropdown extends FormFieldtype
                 'width' => '50',
             ],
             'options' => [
+                'localizable' => true,
                 'display' => __('Options'),
                 'instructions' => __('statamic::fieldtypes.select.config.options'),
                 'type' => 'array',

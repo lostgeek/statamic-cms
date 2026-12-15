@@ -36,6 +36,7 @@ class ImageChoice extends FormFieldtype
     {
         return [
             'options' => [
+                'localizable' => true,
                 'display' => __('Options'),
                 'type' => 'grid',
                 'mode' => 'stacked',

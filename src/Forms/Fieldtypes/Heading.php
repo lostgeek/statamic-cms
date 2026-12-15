@@ -28,6 +28,7 @@ class Heading extends FormFieldtype
             'handle' => FormField::commonFieldOptions()->get('handle')->config(),
             'instructions' => ['type' => 'hidden'],
             'subheading' => [
+                'localizable' => true,
                 'display' => __('Subheading'),
                 'type' => 'textarea',
             ],

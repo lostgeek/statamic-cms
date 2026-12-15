@@ -17,6 +17,7 @@ use Statamic\Facades\Blueprint;
 use Statamic\Facades\File;
 use Statamic\Facades\Form;
 use Statamic\Facades\FormSubmission;
+use Statamic\Facades\Site;
 use Statamic\Facades\YAML;
 use Statamic\Forms\Fields\FormFields;
 use Statamic\Support\Arr;
@@ -332,6 +333,96 @@ class FormTest extends TestCase
 
         $this->assertEquals('A', $form->getSupplement('bar'));
         $this->assertEquals('B', $clone->getSupplement('bar'));
+    }
+
+    #[Test]
+    public function it_localizes_the_blueprint_for_the_current_site()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        $form = Form::make('localized')->formFields($this->localizedFields());
+
+        $this->assertEquals('Name', $form->blueprint()->field('name')->display());
+        $this->assertArrayNotHasKey('localizations', $form->blueprint()->field('name')->config());
+
+        Site::setCurrent('fr');
+
+        $this->assertEquals('Nom', $form->blueprint()->field('name')->display());
+        $this->assertEquals('Nom', $form->fields()->get('name')->display());
+
+        Site::setCurrent('en');
+
+        $this->assertEquals('Name', $form->blueprint()->field('name')->display());
+    }
+
+    #[Test]
+    public function it_localizes_the_blueprint_for_a_specific_site()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        $form = Form::make('localized')->formFields($this->localizedFields());
+
+        $french = $form->in('fr');
+
+        $this->assertNotSame($form, $french);
+        $this->assertEquals('Nom', $french->blueprint()->field('name')->display());
+        $this->assertEquals('Nom', $form->in(Site::get('fr'))->blueprint()->field('name')->display());
+        $this->assertEquals('Name', $form->blueprint()->field('name')->display());
+    }
+
+    #[Test]
+    public function it_forgets_the_localized_blueprints_when_fields_change()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        $form = Form::make('localized')->formFields($this->localizedFields());
+
+        $this->assertEquals('Nom', $form->in('fr')->blueprint()->field('name')->display());
+
+        $form->formFields($this->localizedFields('Prénom'));
+
+        $this->assertEquals('Prénom', $form->in('fr')->blueprint()->field('name')->display());
+    }
+
+    #[Test]
+    public function it_localizes_restriction_messages()
+    {
+        $this->setSites([
+            'en' => ['url' => 'http://localhost/', 'locale' => 'en_US'],
+            'fr' => ['url' => 'http://localhost/fr/', 'locale' => 'fr_FR'],
+        ]);
+
+        $form = Form::make('localized')->data([
+            'closed_message' => 'Closed',
+            'require_login_message' => 'Log in first',
+            'localizations' => ['fr' => ['closed_message' => 'Fermé']],
+        ]);
+
+        $this->assertEquals('Closed', $form->closedMessage());
+        $this->assertEquals('Fermé', $form->in('fr')->closedMessage());
+        $this->assertEquals('Log in first', $form->in('fr')->requireLoginMessage());
+    }
+
+    private function localizedFields(string $french = 'Nom'): array
+    {
+        return [
+            'fields' => [
+                ['handle' => 'name', 'field' => [
+                    'type' => 'short_answer',
+                    'display' => 'Name',
+                    'localizations' => ['fr' => ['display' => $french]],
+                ]],
+            ],
+        ];
     }
 
     #[Test]

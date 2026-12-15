@@ -24,6 +24,7 @@ class Ranking extends FormFieldtype
     {
         return [
             'options' => [
+                'localizable' => true,
                 'display' => __('Options'),
                 'type' => 'array',
                 'expand' => true,

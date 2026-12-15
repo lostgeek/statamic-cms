@@ -20,6 +20,7 @@ class Website extends FormFieldtype
     {
         return [
             'placeholder' => [
+                'localizable' => true,
                 'display' => __('Placeholder'),
                 'instructions' => __('statamic::fieldtypes.text.config.placeholder'),
                 'type' => 'text',

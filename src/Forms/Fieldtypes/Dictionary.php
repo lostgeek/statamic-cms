@@ -29,6 +29,7 @@ class Dictionary extends FormFieldtype
                 'full_width_setting' => true,
             ],
             'placeholder' => [
+                'localizable' => true,
                 'display' => __('Placeholder'),
                 'instructions' => __('statamic::fieldtypes.select.config.placeholder'),
                 'type' => 'text',

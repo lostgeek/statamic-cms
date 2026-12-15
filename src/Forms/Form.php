@@ -32,6 +32,7 @@ use Statamic\Fields\Tab;
 use Statamic\Forms\Connectors\Connector;
 use Statamic\Forms\Exporters\Exporter;
 use Statamic\Forms\Fields\FormFields;
+use Statamic\Sites\Site;
 use Statamic\Statamic;
 use Statamic\Support\Arr;
 use Statamic\Support\Str;
@@ -50,6 +51,7 @@ class Form implements Arrayable, Augmentable, ContainsQueryableValues, FormContr
     protected $store;
     protected $connections;
     protected $charts;
+    protected $site;
     protected $afterSaveCallbacks = [];
     protected $withEvents = true;
 
@@ -104,7 +106,7 @@ class Form implements Arrayable, Augmentable, ContainsQueryableValues, FormContr
                 return new FormFields($fields ?? []);
             })
             ->setter(function ($fields) {
-                Blink::forget('form-blueprint-'.$this->handle());
+                Facades\Site::all()->each(fn ($site) => Blink::forget('form-blueprint-'.$this->handle().'-'.$site->handle()));
 
                 if (isset($fields['tabs'])) {
                     $fields = [
@@ -123,6 +125,35 @@ class Form implements Arrayable, Augmentable, ContainsQueryableValues, FormContr
                 return $fields;
             })
             ->args(func_get_args());
+    }
+
+    /**
+     * Get the form as it should be presented in the given site.
+     *
+     * Translatable strings like field labels are localized for that site, rather than the current one.
+     */
+    public function in($site): static
+    {
+        $form = clone $this;
+
+        $form->site = $site instanceof Site ? $site->handle() : $site;
+
+        return $form;
+    }
+
+    private function localizationSite(): string
+    {
+        return $this->site ?? Facades\Site::current()->handle();
+    }
+
+    private function localizedFormFields(): FormFields
+    {
+        return $this->formFields()->localize($this->localizationSite());
+    }
+
+    private function localized(string $key): mixed
+    {
+        return Arr::get($this->get('localizations'), $this->localizationSite().'.'.$key) ?: $this->get($key);
     }
 
     private function convertFieldsFromBlueprint(Blueprint $blueprint): array
@@ -255,11 +286,16 @@ class Form implements Arrayable, Augmentable, ContainsQueryableValues, FormContr
      */
     public function blueprint()
     {
-        if (Blink::has($blink = 'form-blueprint-'.$this->handle())) {
+        if (Blink::has($blink = 'form-blueprint-'.$this->handle().'-'.$this->localizationSite())) {
             return Blink::get($blink);
         }
 
-        $blueprint = $this->formFields()->toBlueprint()->setHandle($this->handle());
+        // Blueprints cache their contents by handle and namespace, so a
+        // localized blueprint is namespaced to keep it apart from the others.
+        $site = $this->localizationSite();
+        $namespace = $site === Facades\Site::default()->handle() ? null : 'forms.'.$site;
+
+        $blueprint = $this->localizedFormFields()->toBlueprint($this->handle(), $namespace);
 
         Blink::put($blink, $blueprint);
 
@@ -379,7 +415,7 @@ class Form implements Arrayable, Augmentable, ContainsQueryableValues, FormContr
 
     public function pages(): Collection
     {
-        $pages = $this->formFields()->pages()->keyBy('id');
+        $pages = $this->localizedFormFields()->pages()->keyBy('id');
 
         return $this->blueprint()->tabs()->values()->map(fn (Tab $tab) => (new Tab($tab->handle()))->setContents([
             ...$tab->contents(),
@@ -589,12 +625,12 @@ class Form implements Arrayable, Augmentable, ContainsQueryableValues, FormContr
 
     public function closedMessage(): string
     {
-        return ($msg = $this->get('closed_message')) ? __($msg) : __('statamic::messages.form_closed_message');
+        return ($msg = $this->localized('closed_message')) ? __($msg) : __('statamic::messages.form_closed_message');
     }
 
     public function requireLoginMessage(): string
     {
-        return ($msg = $this->get('require_login_message')) ? __($msg) : __('statamic::messages.form_require_login_message');
+        return ($msg = $this->localized('require_login_message')) ? __($msg) : __('statamic::messages.form_require_login_message');
     }
 
     private function closingDateHasPassed(): bool

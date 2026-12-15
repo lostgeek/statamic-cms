@@ -37,6 +37,7 @@ class Banner extends FormFieldtype
     {
         $items = app(Info::class)->configFields()->all()->map->config()->all();
 
+        $items['content']['localizable'] = true;
         $items['icon']['instructions'] = __('statamic::form-fieldtypes.banner.config.icon.instructions');
 
         return $items;

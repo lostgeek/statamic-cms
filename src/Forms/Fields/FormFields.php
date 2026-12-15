@@ -3,8 +3,10 @@
 namespace Statamic\Forms\Fields;
 
 use Facades\Statamic\Fields\FieldRepository;
+use Facades\Statamic\Forms\Fields\FormFieldtypeRepository;
 use Illuminate\Support\Collection;
 use Statamic\Exceptions\FieldsetNotFoundException;
+use Statamic\Exceptions\FormFieldtypeNotFoundException;
 use Statamic\Facades;
 use Statamic\Facades\Blink;
 use Statamic\Facades\Fieldset as FieldsetRepository;
@@ -17,6 +19,10 @@ use function Statamic\trans as __;
 
 class FormFields
 {
+    public const array LOCALIZABLE_PAGE_KEYS = ['display', 'instructions', 'button_label', 'previous_page_label'];
+    public const array LOCALIZABLE_SECTION_KEYS = ['display', 'instructions'];
+    public const array LOCALIZABLE_FIELD_KEYS = ['display', 'instructions'];
+
     public function __construct(protected array $contents)
     {
     }
@@ -24,6 +30,94 @@ class FormFields
     public function contents(): array
     {
         return $this->contents;
+    }
+
+    /**
+     * Get the fields with the given site's localizations applied.
+     *
+     * Translatable values may be overridden per site through a "localizations" array
+     * on pages, sections and fields. Anything a site doesn't override falls back to
+     * the regular value. The localizations themselves are stripped from the result.
+     */
+    public function localize(string $site): static
+    {
+        $contents = $this->contents;
+
+        if (isset($contents['pages'])) {
+            $contents['pages'] = array_map(fn ($page) => $this->localizePage($page, $site), $contents['pages']);
+        }
+
+        if (isset($contents['sections'])) {
+            $contents['sections'] = array_map(fn ($section) => $this->localizeSection($section, $site), $contents['sections']);
+        }
+
+        return new static($contents);
+    }
+
+    private function localizePage(array $page, string $site): array
+    {
+        $page = $this->applyLocalizations($page, $site, self::LOCALIZABLE_PAGE_KEYS);
+
+        if (isset($page['sections'])) {
+            $page['sections'] = array_map(fn ($section) => $this->localizeSection($section, $site), $page['sections']);
+        }
+
+        return $page;
+    }
+
+    private function localizeSection(array $section, string $site): array
+    {
+        $section = $this->applyLocalizations($section, $site, self::LOCALIZABLE_SECTION_KEYS);
+
+        if (isset($section['fields'])) {
+            $section['fields'] = array_map(fn ($item) => $this->localizeItem($item, $site), $section['fields']);
+        }
+
+        return $section;
+    }
+
+    private function localizeItem(mixed $item, string $site): mixed
+    {
+        if (! is_array($item) || isset($item['import']) || ! isset($item['field'])) {
+            return $item;
+        }
+
+        if (is_string($item['field'])) {
+            if (isset($item['config'])) {
+                $type = FieldRepository::find($item['field'])?->type();
+
+                $item['config'] = $this->applyLocalizations($item['config'], $site, $this->localizableKeys($type));
+            }
+
+            return $item;
+        }
+
+        $item['field'] = $this->applyLocalizations($item['field'], $site, $this->localizableKeys($item['field']['type'] ?? 'short_answer'));
+
+        if (is_array($item['field']['fields'] ?? null)) {
+            $item['field']['fields'] = array_map(fn ($child) => $this->localizeItem($child, $site), $item['field']['fields']);
+        }
+
+        return $item;
+    }
+
+    private function applyLocalizations(array $item, string $site, array $keys): array
+    {
+        $localized = collect(Arr::get($item, "localizations.{$site}", []))
+            ->only($keys)
+            ->filter(fn ($value) => filled($value))
+            ->all();
+
+        return [...Arr::except($item, 'localizations'), ...$localized];
+    }
+
+    private function localizableKeys(?string $type): array
+    {
+        try {
+            return FormFieldtypeRepository::find($type ?? 'short_answer')->localizableConfigKeys();
+        } catch (FormFieldtypeNotFoundException) {
+            return self::LOCALIZABLE_FIELD_KEYS;
+        }
     }
 
     public function pages(): Collection
@@ -72,7 +166,7 @@ class FormFields
         return $this->fields()->get($handle);
     }
 
-    public function toBlueprint(): Blueprint
+    public function toBlueprint(?string $handle = null, ?string $namespace = null): Blueprint
     {
         $tabs = $this->pages()
             ->mapWithKeys(function (array $page, int $index): array {
@@ -110,7 +204,15 @@ class FormFields
             })
             ->all();
 
-        return Facades\Blueprint::make()->setContents(['tabs' => $tabs]);
+        $blueprint = Facades\Blueprint::make()->setNamespace($namespace);
+
+        if ($handle) {
+            $blueprint->setHandle($handle);
+        }
+
+        // The contents are set last so that anything the blueprint
+        // cached under its handle and namespace gets forgotten.
+        return $blueprint->setContents(['tabs' => $tabs]);
     }
 
     private function isHidden(array $config): bool

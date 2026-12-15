@@ -27,6 +27,7 @@ class MultiChoice extends FormFieldtype
     {
         return [
             'options' => [
+                'localizable' => true,
                 'display' => __('Options'),
                 'instructions' => __('statamic::fieldtypes.radio.config.options'),
                 'type' => 'array',
